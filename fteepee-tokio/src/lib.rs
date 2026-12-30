@@ -2,10 +2,10 @@ use std::{error, fmt, marker::PhantomData, net::SocketAddr};
 
 use bytes::BytesMut;
 use fteepee_core::{
+    Code, Config, Connected, Disconnected,
     commands::{Command, Feat, List, Mlsd, Pass, Pasv, Stor, Type, User},
     expect_code,
     response::{ParsedResponseState, Response, ResponseExt},
-    Code, Config, Connected, Disconnected,
 };
 use tokio::{
     io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader, BufWriter},
@@ -51,7 +51,7 @@ impl Client<Disconnected> {
         if matches!(resp.code()?, Code::SYSTEM_STATUS) {
             let features = fteepee_core::parse_features(&client.response_buffer);
 
-            if features.get("MLST").is_some() {
+            if features.contains_key("MLST") {
                 client.config.mlst_supported = true;
             }
         };

@@ -1,20 +1,15 @@
-use crate::{parsers::parse_passive_mode, Code, Error, Result};
+use crate::{Code, Error, Result, parsers::parse_passive_mode};
 
 pub type Addr = ([u8; 4], u16);
 
 const NEWLINE: &[u8] = b"\n";
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub enum ParsedResponseState {
+    #[default]
     Empty,
     Partial,
     Complete,
-}
-
-impl Default for ParsedResponseState {
-    fn default() -> Self {
-        Self::Empty
-    }
 }
 
 pub struct Response {
@@ -47,8 +42,13 @@ impl Response {
     ) -> Result<ParsedResponseState> {
         match self.state {
             ParsedResponseState::Empty => match input {
-                [f @ b'0'..=b'9', s @ b'0'..=b'9', t @ b'0'..=b'9', multiline @ (b' ' | b'-'), rest @ ..] =>
-                {
+                [
+                    f @ b'0'..=b'9',
+                    s @ b'0'..=b'9',
+                    t @ b'0'..=b'9',
+                    multiline @ (b' ' | b'-'),
+                    rest @ ..,
+                ] => {
                     self.code = [*f, *s, *t];
                     self.cursor += output.append_bytes(rest, self.cursor);
 
@@ -66,15 +66,23 @@ impl Response {
                 // 220-
                 // 210 # expected 220
                 match input {
-                    [f @ b'0'..=b'9', s @ b'0'..=b'9', t @ b'0'..=b'9', b' ', rest @ ..]
-                        if [*f, *s, *t] == self.code =>
-                    {
+                    [
+                        f @ b'0'..=b'9',
+                        s @ b'0'..=b'9',
+                        t @ b'0'..=b'9',
+                        b' ',
+                        rest @ ..,
+                    ] if [*f, *s, *t] == self.code => {
                         self.cursor += output.append_bytes(rest, self.cursor);
                         self.state = ParsedResponseState::Complete;
                     }
-                    [f @ b'0'..=b'9', s @ b'0'..=b'9', t @ b'0'..=b'9', b'-', rest @ ..]
-                        if [*f, *s, *t] == self.code =>
-                    {
+                    [
+                        f @ b'0'..=b'9',
+                        s @ b'0'..=b'9',
+                        t @ b'0'..=b'9',
+                        b'-',
+                        rest @ ..,
+                    ] if [*f, *s, *t] == self.code => {
                         self.cursor += output.append_bytes(rest, self.cursor);
                         self.cursor += output.append_bytes(NEWLINE, self.cursor);
                     }
@@ -131,8 +139,8 @@ mod tests {
     use core::io::{BufRead, BufReader};
 
     use crate::{
-        response::{ParsedResponseState, Response, ResponseExt},
         Code, Result,
+        response::{ParsedResponseState, Response, ResponseExt},
     };
 
     #[test]
