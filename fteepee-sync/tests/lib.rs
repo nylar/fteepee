@@ -1,14 +1,15 @@
-use std::collections::HashMap;
-
 use fteepee_sync::Client;
-use testcontainers::{Image, core::WaitFor};
+use testcontainers::{
+    Container, GenericImage, ImageExt,
+    core::{IntoContainerPort, WaitFor, wait::LogWaitStrategy},
+    runners::SyncRunner,
+};
 
 #[test]
 fn integration_test_successful_login() {
-    let docker = testcontainers::clients::Cli::default();
-    let node = docker.run(FtpImage::default());
+    let container = ftp_container();
 
-    let addr = format!("0.0.0.0:{}", node.get_host_port_ipv4(21));
+    let addr = format!("0.0.0.0:{}", container.get_host_port_ipv4(21).unwrap());
 
     let mut client = Client::connect(addr).unwrap();
 
@@ -18,50 +19,22 @@ fn integration_test_successful_login() {
 #[test]
 #[should_panic]
 fn integration_test_unsuccessful_login() {
-    let docker = testcontainers::clients::Cli::default();
-    let node = docker.run(FtpImage::default());
+    let container = ftp_container();
 
-    let addr = format!("0.0.0.0:{}", node.get_host_port_ipv4(21));
+    let addr = format!("0.0.0.0:{}", container.get_host_port_ipv4(21).unwrap());
 
     let mut client = Client::connect(addr).unwrap();
 
     client.login("anonymous", "coward").unwrap();
 }
 
-#[derive(Debug)]
-pub struct FtpImage {
-    env_vars: HashMap<String, String>,
-}
-
-impl Default for FtpImage {
-    fn default() -> Self {
-        let mut env_vars = HashMap::new();
-        env_vars.insert("FTP_USER_NAME".to_owned(), "user".to_owned());
-        env_vars.insert("FTP_USER_PASS".to_owned(), "pass".to_owned());
-        env_vars.insert("FTP_USER_HOME".to_owned(), "/home/user".to_owned());
-
-        Self { env_vars }
-    }
-}
-
-impl Image for FtpImage {
-    type Args = ();
-
-    fn name(&self) -> String {
-        "stilliard/pure-ftpd".to_owned()
-    }
-
-    fn tag(&self) -> String {
-        "latest".to_owned()
-    }
-
-    fn env_vars(&self) -> Box<dyn Iterator<Item = (&String, &String)> + '_> {
-        Box::new(self.env_vars.iter())
-    }
-
-    fn ready_conditions(&self) -> Vec<WaitFor> {
-        vec![WaitFor::StdOutMessage {
-            message: "Starting Pure-FTPd:".to_owned(),
-        }]
-    }
+fn ftp_container() -> Container<GenericImage> {
+    GenericImage::new("stilliard/pure-ftpd", "latest")
+        .with_exposed_port(21.tcp())
+        .with_wait_for(WaitFor::Log(LogWaitStrategy::stdout("Starting Pure-FTPd:")))
+        .with_env_var("FTP_USER_NAME", "user")
+        .with_env_var("FTP_USER_PASS", "pass")
+        .with_env_var("FTP_USER_HOME", "/home/user")
+        .start()
+        .expect("Failed to start pure-ftpd")
 }

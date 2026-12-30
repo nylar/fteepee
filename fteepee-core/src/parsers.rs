@@ -1,11 +1,9 @@
 use crate::response::Addr;
 
 use nom::{
-    Finish, IResult,
+    AsChar, Finish, IResult, Parser,
     bytes::complete::{take, take_until, take_while_m_n},
-    character::is_digit,
     combinator::map_res,
-    sequence::tuple,
 };
 
 use crate::Result;
@@ -38,7 +36,7 @@ pub fn parse_features(buf: &[u8]) -> std::collections::HashMap<&str, Option<&str
 }
 
 pub fn parse_passive_mode(buf: &[u8]) -> Result<Addr> {
-    let (_, (_, _, first, _, second, _, third, _, fourth, _, msb, _, lsb, _)) = tuple((
+    let (_, (_, _, first, _, second, _, third, _, fourth, _, msb, _, lsb, _)) = (
         take_until("("),
         take(1usize),
         to_u8,
@@ -53,19 +51,20 @@ pub fn parse_passive_mode(buf: &[u8]) -> Result<Addr> {
         take(1usize),
         to_u16,
         take(1usize),
-    ))(buf)
-    .finish()
-    .unwrap();
+    )
+        .parse(buf)
+        .finish()
+        .unwrap();
 
     Ok(([first, second, third, fourth], (msb << 8) + lsb))
 }
 
 fn to_u8(input: &[u8]) -> IResult<&[u8], u8> {
-    map_res(take_while_m_n(1, 3, is_digit), btoi::btou)(input)
+    map_res(take_while_m_n(1, 3, AsChar::is_dec_digit), btoi::btou).parse(input)
 }
 
 fn to_u16(input: &[u8]) -> IResult<&[u8], u16> {
-    map_res(take_while_m_n(1, 3, is_digit), btoi::btou)(input)
+    map_res(take_while_m_n(1, 3, AsChar::is_dec_digit), btoi::btou).parse(input)
 }
 
 #[cfg(test)]
