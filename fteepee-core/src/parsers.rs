@@ -1,11 +1,11 @@
 use crate::response::Addr;
 
 use nom::{
+    Finish, IResult,
     bytes::complete::{take, take_until, take_while_m_n},
     character::is_digit,
     combinator::map_res,
     sequence::tuple,
-    Finish, IResult,
 };
 
 use crate::Result;

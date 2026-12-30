@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use fteepee_sync::Client;
-use testcontainers::{core::WaitFor, Image};
+use testcontainers::{Image, core::WaitFor};
 
 #[test]
 fn integration_test_successful_login() {
